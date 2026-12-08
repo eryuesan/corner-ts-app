@@ -1,6 +1,6 @@
 function target_strength_app
-versionTag = 'v3.1.0';
-store = fullfile(prefdir,'corner-ts-app','versions');
+versionTag = 'v3.1.1';
+store = fullfile(prefdir,'target-strength-app','versions');
 [newer,entry] = installedVersion(store,versionTag);
 if ~isempty(newer)
     addpath(store,'-begin');
@@ -18,9 +18,8 @@ setappdata(home,'InstallingUpdate',false);
 updateButtons = gobjects(0); aboutFig = []; aboutUI = [];
 updateStatus = '正在检查更新…';
 releaseNotes = [
-    "1. 新增合置角度扫描「二维横截面成像」（默认近场 L/r FBP + Hann 窗，支持标准 iradon、物理中心 t0/声速调节与导出）。"
-    "2. 新增「匹配滤波输入」来源选择（原始波形 / 带通波形 / 带通+去背景）及 TS 结果中的「匹配滤波回波时间–角度图」。"
-    "3. 界面升级为现代科研浅色极简风（模块化卡片、纯白顶栏与高区分度曲线色板），并新增同步色图切换（jet / turbo / parula）。"
+    "1. 更新包、发布清单与本地版本目录统一更名为 target-strength-app / target_strength_app.m。"
+    "2. 压缩包内直接使用 target_strength_app.m 与《声学目标强度分析App使用指南.md》，不再改写为旧版 corner_ts_app 命名。"
 ];
 hdr = makeHeader(shell,'声学目标强度分析',versionTag);
 hdr.Layout.Row = 1; hdr.Layout.Column = [1 4];
@@ -101,7 +100,7 @@ checkUpdate();
             updateStatus = '正在查询 GitHub 最新正式版…';
             opts = weboptions('ContentType','json','Timeout',15);
             checkJob = parfeval(backgroundPool,@webread,1, ...
-                [repo '/releases/latest/download/corner-ts-update.json'],opts);
+                [repo '/releases/latest/download/target-strength-update.json'],opts);
             afterEach(checkJob,@checked,0,'PassFuture',true);
         catch err
             checkJob = [];
@@ -150,7 +149,7 @@ checkUpdate();
             if isempty(ready) || isNewer(versionParts(manifest.version),versionParts(ready))
                 tempZip = [tempname '.zip'];
                 cleanup = onCleanup(@() deleteIfPresent(tempZip));
-                url = [repo '/releases/download/' manifest.version '/corner-ts-app.zip'];
+                url = [repo '/releases/download/' manifest.version '/target-strength-app.zip'];
                 websave(tempZip,url,weboptions('ContentType','binary','Timeout',60));
                 installPackage(tempZip,manifest,store);
                 [~,newEntry] = installedVersion(store,versionTag);
@@ -253,15 +252,15 @@ end
 
 function [tag,entry] = installedVersion(store,current)
 tag = ''; entry = ''; best = versionParts(current);
-folders = dir(fullfile(store,'+corner_ts_v*'));
+folders = dir(fullfile(store,'+target_strength_v*'));
 for k=1:numel(folders)
     name = folders(k).name;
-    candidate = strrep(extractAfter(name,'+corner_ts_'),'_','.');
+    candidate = strrep(extractAfter(name,'+target_strength_'),'_','.');
     if isempty(regexp(candidate,'^v(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){1,2}$','once')) ...
-            || ~isfile(fullfile(store,name,'corner_ts_app.m')), continue; end
+            || ~isfile(fullfile(store,name,'target_strength_app.m')), continue; end
     parts = versionParts(candidate);
     if isNewer(parts,best)
-        best = parts; tag = candidate; entry = [name(2:end) '.corner_ts_app'];
+        best = parts; tag = candidate; entry = [name(2:end) '.target_strength_app'];
     end
 end
 end
@@ -282,7 +281,7 @@ cleanup = onCleanup(@() removeStage(stage));
 archive = java.util.zip.ZipFile(zipPath);
 closeArchive = onCleanup(@() archive.close());
 items = archive.entries();
-allowed = {'corner_ts_app.m','角反射体TS处理App使用指南.md','脉冲维高通滤波逐行讲解.md'};
+allowed = {'target_strength_app.m','声学目标强度分析App使用指南.md','脉冲维高通滤波逐行讲解.md'};
 seen = {};
 while items.hasMoreElements()
     item = items.nextElement(); name = char(item.getName());
@@ -295,14 +294,14 @@ while items.hasMoreElements()
     java.nio.file.Files.copy(stream,target.toPath(),javaArray('java.nio.file.CopyOption',0));
     clear closeStream
 end
-appFile = fullfile(stage,'corner_ts_app.m');
+appFile = fullfile(stage,'target_strength_app.m');
 assert(isfile(appFile) && contains(fileread(appFile),['versionTag = ''' manifest.version ''';']), ...
     '更新包缺少对应版本的程序入口。');
-dest = fullfile(store,['+corner_ts_' strrep(manifest.version,'.','_')]);
+dest = fullfile(store,['+target_strength_' strrep(manifest.version,'.','_')]);
 % 同一文件系统的目录改名一次完成，启动器始终只能看到完整版本。
-if ~isfile(fullfile(dest,'corner_ts_app.m'))
+if ~isfile(fullfile(dest,'target_strength_app.m'))
     src = java.io.File(stage); dst = java.io.File(dest);
-    assert(src.renameTo(dst) || isfile(fullfile(dest,'corner_ts_app.m')),'无法安装到本地版本目录。');
+    assert(src.renameTo(dst) || isfile(fullfile(dest,'target_strength_app.m')),'无法安装到本地版本目录。');
 end
 rehash;
 end
@@ -319,7 +318,7 @@ function fig = processingSession(bistatic,goHome,makeHeader)
 % 支持单频与频率扫描，每列对应一个原始脉冲。
 project = fileparts(fileparts(mfilename('fullpath')));
 [~,appFolder] = fileparts(fileparts(mfilename('fullpath')));
-if startsWith(appFolder,'+corner_ts_v'), project = pwd; end
+if startsWith(appFolder,'+target_strength_v'), project = pwd; end
 raw = []; bp = []; mf = []; mfInputSource = ''; mfVersion = 0; fs = []; folder = ''; result = [];
 imagingName = '二维横截面成像'; imagingCache = []; imagingT0Manual = false;
 activeChannel = '';
